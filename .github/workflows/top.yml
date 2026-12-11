@@ -1,0 +1,39 @@
+name: PSYCHO топ урона
+
+on:
+  schedule:
+    # время в UTC: Москва = UTC+3
+    - cron: "45 20 * * *"   # каждый день 23:45 МСК — промежуточный рейтинг (если сегодня были капты)
+    - cron: "15 21 * * 0"   # воскресенье 00:15 МСК понедельника — итоги прошлой недели
+  workflow_dispatch:         # кнопка «Run workflow» для ручного запуска
+    inputs:
+      mode:
+        description: "Что отправить"
+        type: choice
+        default: interim
+        options: [interim, final, dry-run]
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Отправить
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            case "${{ inputs.mode }}" in
+              final)   python bot.py --final ;;
+              dry-run) python bot.py --dry-run ;;
+              *)       python bot.py ;;
+            esac
+          elif [ "${{ github.event.schedule }}" = "15 21 * * 0" ]; then
+            python bot.py --final
+          else
+            python bot.py --only-if-today
+          fi
